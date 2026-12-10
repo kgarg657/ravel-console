@@ -75,7 +75,8 @@ public class RavelApp {
             IdGenerator idGenerator) {
         ConsoleInput consoleInput = new ConsoleInput();
         EntityMenu entityMenu = new EntityMenu(entityService, relationshipService, consoleInput);
-        RelationshipMenu relationshipMenu = new RelationshipMenu(relationshipService, consoleInput);
+        RelationshipMenu relationshipMenu = new RelationshipMenu(
+                relationshipService, entityService, consoleInput);
         GraphMenu graphMenu = new GraphMenu(
                 detectionService, graphService, relationshipService, entityService, consoleInput);
         CaseMenu caseMenu = new CaseMenu(caseService, consoleInput, idGenerator);

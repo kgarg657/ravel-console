@@ -6,15 +6,21 @@ import java.util.List;
 import java.util.Map;
 import model.Relationship;
 import model.RelationshipStatus;
+import service.EntityService;
 import service.RelationshipService;
 import util.ConsoleInput;
 
 public class RelationshipMenu {
     private final RelationshipService relationshipService;
+    private final EntityService entityService;
     private final ConsoleInput input;
 
-    public RelationshipMenu(RelationshipService relationshipService, ConsoleInput input) {
+    public RelationshipMenu(
+            RelationshipService relationshipService,
+            EntityService entityService,
+            ConsoleInput input) {
         this.relationshipService = relationshipService;
+        this.entityService = entityService;
         this.input = input;
     }
 
@@ -125,6 +131,10 @@ public class RelationshipMenu {
         for (RelationshipStatus status : RelationshipStatus.values()) {
             System.out.println(status + ": " + counts.get(status));
         }
+    }
+
+    public static String formatRelationship(Relationship r, Map<String, String> names) {
+        return "";
     }
 
     private void printRelationship(Relationship r) {
