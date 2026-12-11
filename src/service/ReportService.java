@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import model.ConcentrationFlag;
 import model.Entity;
 import model.Invoice;
@@ -22,14 +23,10 @@ public class ReportService {
     }
 
     public List<Entity> top5() {
-        if (entityService == null) {
+        if (entityService == null || entityService.getAllEntities() == null) {
             return Collections.emptyList();
         }
-        List<Entity> all = entityService.getAllEntities();
-        if (all == null) {
-            return Collections.emptyList();
-        }
-        return all.stream()
+        return entityService.getAllEntities().stream()
                 .filter(e -> e != null)
                 .sorted(Comparator.comparingInt(Entity::getRiskScore).reversed()
                         .thenComparing(Entity::getName, Comparator.nullsLast(String::compareToIgnoreCase)))
@@ -65,15 +62,14 @@ public class ReportService {
                             .map(appEntry -> {
                                 String approverId = appEntry.getKey();
                                 long matchCount = appEntry.getValue();
-                                double matchAmount = sumAmountForApprover(vendorInvoices, approverId);
-                                long matchPaise = toPaise(matchAmount);
+                                long matchPaise = sumPaiseForApprover(vendorInvoices, approverId);
                                 double percent = (matchCount * 100.0) / totalInvoices;
 
                                 return new ConcentrationFlag(
                                         vendorId,
                                         approverId,
                                         matchCount,
-                                        matchAmount,
+                                        fromPaise(matchPaise),
                                         fromPaise(vendorTotalPaise),
                                         percent,
                                         matchCount,
@@ -94,7 +90,7 @@ public class ReportService {
             return Collections.emptyList();
         }
 
-        long thresholdPaise = toPaise(minAmount);
+        final long thresholdPaise = toPaise(minAmount);
 
         Map<String, List<Invoice>> byVendor = invoices.stream()
                 .collect(Collectors.groupingBy(Invoice::getVendorId));
@@ -105,7 +101,7 @@ public class ReportService {
                     List<Invoice> vendorInvoices = entry.getValue();
                     long vendorTotalPaise = sumPaise(vendorInvoices);
                     if (vendorTotalPaise <= 0) {
-                        return java.util.stream.Stream.empty();
+                        return Stream.empty();
                     }
                     long distinctApprovers = countDistinctApprovers(vendorInvoices);
 
@@ -125,7 +121,6 @@ public class ReportService {
                                 List<Invoice> largeInvoices = appEntry.getValue();
                                 long largeCount = largeInvoices.size();
                                 long largePaise = sumPaise(largeInvoices);
-                                double matchAmount = fromPaise(largePaise);
                                 double percent = (largePaise * 100.0) / vendorTotalPaise;
                                 long approverTotalInvoices = vendorInvoices.stream()
                                         .filter(inv -> approverId.equals(inv.getApproverId()))
@@ -135,7 +130,7 @@ public class ReportService {
                                         vendorId,
                                         approverId,
                                         largeCount,
-                                        matchAmount,
+                                        fromPaise(largePaise),
                                         fromPaise(vendorTotalPaise),
                                         percent,
                                         approverTotalInvoices,
@@ -147,14 +142,10 @@ public class ReportService {
     }
 
     private List<Invoice> getValidInvoices() {
-        if (entityService == null) {
+        if (entityService == null || entityService.getAllEntities() == null) {
             return Collections.emptyList();
         }
-        List<Entity> all = entityService.getAllEntities();
-        if (all == null) {
-            return Collections.emptyList();
-        }
-        return all.stream()
+        return entityService.getAllEntities().stream()
                 .filter(e -> e instanceof Invoice)
                 .map(e -> (Invoice) e)
                 .filter(inv -> inv.getApproverId() != null && !inv.getApproverId().isBlank()
@@ -170,12 +161,11 @@ public class ReportService {
                 .count();
     }
 
-    private double sumAmountForApprover(List<Invoice> vendorInvoices, String approverId) {
-        long paise = vendorInvoices.stream()
+    private long sumPaiseForApprover(List<Invoice> vendorInvoices, String approverId) {
+        return vendorInvoices.stream()
                 .filter(inv -> approverId.equals(inv.getApproverId()))
                 .mapToLong(inv -> toPaise(inv.getAmount()))
                 .sum();
-        return fromPaise(paise);
     }
 
     private long sumPaise(List<Invoice> list) {

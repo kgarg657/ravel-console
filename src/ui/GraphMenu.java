@@ -2,7 +2,9 @@ package ui;
 
 import exception.DuplicateRecordException;
 import exception.InvalidEntityException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import model.DetectionReport;
 import model.Relationship;
 import model.RelationshipStatus;
@@ -14,6 +16,12 @@ import util.ConsoleInput;
 import util.GraphPrinter;
 
 public class GraphMenu {
+    private static final List<String> SHARED_LABELS = List.of(
+            "SHARED_PHONE",
+            "SHARED_GST",
+            "SHARED_BANK"
+    );
+
     private final DetectionService detectionService;
     private final GraphService graphService;
     private final RelationshipService relationshipService;
@@ -79,13 +87,92 @@ public class GraphMenu {
     private void handleRunDetection() {
         DetectionReport report = detectionService.runAll(entityService.getAllEntities());
         System.out.println("\n" + printer.formatDetectionReport(report));
+        printRuleBreakdown(report);
+
         if (!report.getNewLinks().isEmpty()) {
             System.out.println("Newly Flagged Links:");
             System.out.println(printer.formatRelationshipList(report.getNewLinks(), entityService));
         }
     }
 
+    private void printRuleBreakdown(DetectionReport report) {
+        if (report == null) {
+            return;
+        }
+        Map<String, Integer> newCounts = report.getCountsByRule();
+        Map<String, Integer> existingCounts = report.getExistingCountsByRule();
+        Map<String, Map<RelationshipStatus, Long>> totals = report.getTotals();
+
+        Map<String, Boolean> allRuleNames = new LinkedHashMap<>();
+        for (String label : SHARED_LABELS) {
+            allRuleNames.put(label, Boolean.TRUE);
+        }
+        if (newCounts != null) {
+            for (String ruleName : newCounts.keySet()) {
+                if (ruleName != null) {
+                    allRuleNames.put(ruleName, Boolean.TRUE);
+                }
+            }
+        }
+        if (existingCounts != null) {
+            for (String ruleName : existingCounts.keySet()) {
+                if (ruleName != null) {
+                    allRuleNames.put(ruleName, Boolean.TRUE);
+                }
+            }
+        }
+
+        System.out.println("Links per Rule:");
+        for (String ruleName : allRuleNames.keySet()) {
+            int newlySaved = (newCounts != null && newCounts.get(ruleName) != null)
+                    ? newCounts.get(ruleName)
+                    : 0;
+            int alreadyExisted = (existingCounts != null && existingCounts.get(ruleName) != null)
+                    ? existingCounts.get(ruleName)
+                    : 0;
+
+            Map<RelationshipStatus, Long> statusMap = (totals != null) ? totals.get(ruleName) : null;
+            long suggested = getStatusCount(statusMap, RelationshipStatus.SUGGESTED);
+            long approved = getStatusCount(statusMap, RelationshipStatus.APPROVED);
+            long rejected = getStatusCount(statusMap, RelationshipStatus.REJECTED);
+            long totalInDb = suggested + approved + rejected;
+
+            System.out.println("  " + ruleName + ": new " + newlySaved
+                    + " | already existed " + alreadyExisted
+                    + " | total in database " + totalInDb
+                    + " (SUGGESTED " + suggested
+                    + ", APPROVED " + approved
+                    + ", REJECTED " + rejected + ")");
+        }
+    }
+
+    private long getStatusCount(Map<RelationshipStatus, Long> map, RelationshipStatus status) {
+        if (map == null || status == null || map.get(status) == null) {
+            return 0L;
+        }
+        return map.get(status);
+    }
+
+    private void printStatusHeader() {
+        Map<RelationshipStatus, Integer> counts = relationshipService.countByStatus();
+        int suggested = (counts != null && counts.get(RelationshipStatus.SUGGESTED) != null)
+                ? counts.get(RelationshipStatus.SUGGESTED)
+                : 0;
+        int approved = (counts != null && counts.get(RelationshipStatus.APPROVED) != null)
+                ? counts.get(RelationshipStatus.APPROVED)
+                : 0;
+        int rejected = (counts != null && counts.get(RelationshipStatus.REJECTED) != null)
+                ? counts.get(RelationshipStatus.REJECTED)
+                : 0;
+
+        System.out.println("Status Counts: SUGGESTED " + suggested
+                + " | APPROVED " + approved
+                + " | REJECTED " + rejected);
+    }
+
     private void handleReviewSuggestedLinks() {
+        printStatusHeader();
+
         List<Relationship> suggested = relationshipService.findByStatus(RelationshipStatus.SUGGESTED);
         if (suggested.isEmpty()) {
             System.out.println("No SUGGESTED links pending review.");
