@@ -15,10 +15,12 @@ import service.DetectionService;
 import service.EntityService;
 import service.GraphService;
 import service.RelationshipService;
+import service.ReportService;
 import ui.CaseMenu;
 import ui.EntityMenu;
 import ui.GraphMenu;
 import ui.RelationshipMenu;
+import ui.ReportMenu;
 import util.ConsoleInput;
 import util.IdGenerator;
 
@@ -49,12 +51,14 @@ public class RavelApp {
                 relationshipDAO, entityDAO, auditLogDAO, idGenerator);
         DetectionService detectionService = new DetectionService(relationshipService, idGenerator);
         GraphService graphService = new GraphService(relationshipService);
+        ReportService reportService = new ReportService(entityService);
 
         detectionService.addRule(new SharedBankRule());
         detectionService.addRule(new SharedGstRule());
         detectionService.addRule(new SharedPhoneRule());
 
-        runMenu(entityService, caseService, relationshipService, detectionService, graphService, idGenerator);
+        runMenu(entityService, caseService, relationshipService, detectionService, graphService, reportService,
+                idGenerator);
     }
 
     private static boolean verifyDatabaseConnection() {
@@ -72,6 +76,7 @@ public class RavelApp {
             RelationshipService relationshipService,
             DetectionService detectionService,
             GraphService graphService,
+            ReportService reportService,
             IdGenerator idGenerator) {
         ConsoleInput consoleInput = new ConsoleInput();
         EntityMenu entityMenu = new EntityMenu(entityService, relationshipService, consoleInput);
@@ -81,6 +86,7 @@ public class RavelApp {
                 detectionService, graphService, relationshipService, entityService, consoleInput);
         CaseMenu caseMenu = new CaseMenu(caseService, consoleInput, idGenerator);
         caseMenu.setQueueDemoDependencies(entityService, detectionService);
+        ReportMenu reportMenu = new ReportMenu(reportService, entityService, consoleInput);
 
         while (true) {
             System.out.println("\n=== RAVEL FORENSIC CONSOLE ===");
@@ -88,15 +94,17 @@ public class RavelApp {
             System.out.println("2. Relationship Management");
             System.out.println("3. Detection & Graph Analysis (BFS / DFS / Payments)");
             System.out.println("4. Case Management & Concurrency / Queue Demos");
+            System.out.println("5. Reports & Risk Analysis");
             System.out.println("0. Exit");
 
-            int choice = consoleInput.readInt("Choose an option: ", 0, 4);
+            int choice = consoleInput.readInt("Choose an option: ", 0, 5);
             try {
                 switch (choice) {
                     case 1 -> entityMenu.show();
                     case 2 -> relationshipMenu.show();
                     case 3 -> graphMenu.show();
                     case 4 -> caseMenu.show();
+                    case 5 -> reportMenu.show();
                     case 0 -> {
                         System.out.println("Exiting Ravel Forensic Console.");
                         return;
