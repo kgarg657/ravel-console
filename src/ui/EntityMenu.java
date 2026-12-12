@@ -4,8 +4,6 @@ import exception.DuplicateRecordException;
 import exception.InvalidEntityException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -13,7 +11,6 @@ import model.Employee;
 import model.Entity;
 import model.EntityType;
 import model.Invoice;
-import model.RelationshipStatus;
 import model.Vendor;
 import service.EntityService;
 import service.RelationshipService;
@@ -44,8 +41,8 @@ public class EntityMenu {
             System.out.println("6. Delete Entity");
             System.out.println("7. List All Entities");
             System.out.println("8. Filter Entities by Type");
-            System.out.println("9. Top 5 Risk Entities & Counts");
-            System.out.println("10. Load Demo Dataset");
+            System.out.println("9. Load Demo Dataset");
+            System.out.println("10. Load Demo Payments");
             System.out.println("0. Back");
 
             int choice = input.readInt("Choose an option: ", 0, 10);
@@ -59,8 +56,8 @@ public class EntityMenu {
                     case 6 -> deleteEntity();
                     case 7 -> listAllEntities();
                     case 8 -> filterByType();
-                    case 9 -> showSummary();
-                    case 10 -> loadDemoData();
+                    case 9 -> loadDemoData();
+                    case 10 -> loadDemoPayments();
                     case 0 -> {
                         return;
                     }
@@ -208,9 +205,19 @@ public class EntityMenu {
             System.out.println("No entities found.");
             return;
         }
+        printCountLine(all);
+        double invoiceTotal = 0.0;
         for (Entity e : all) {
-            System.out.println(e.describe());
+            if (e instanceof Invoice inv) {
+                printInvoiceBlock(inv);
+                invoiceTotal += inv.getAmount();
+            } else {
+                System.out.println(e.describe());
+            }
             System.out.println("----------------------------");
+        }
+        if (invoiceTotal > 0.0) {
+            System.out.println("Total Invoice Amount: " + String.format("%.2f", invoiceTotal));
         }
     }
 
@@ -223,52 +230,42 @@ public class EntityMenu {
             System.out.println("No entities found for type: " + type);
             return;
         }
+        printCountLine(matches);
+        double invoiceTotal = 0.0;
         for (Entity e : matches) {
-            System.out.println(e.describe());
+            if (e instanceof Invoice inv) {
+                printInvoiceBlock(inv);
+                invoiceTotal += inv.getAmount();
+            } else {
+                System.out.println(e.describe());
+            }
             System.out.println("----------------------------");
+        }
+        if (type == EntityType.INVOICE) {
+            System.out.println("Total Invoice Amount: " + String.format("%.2f", invoiceTotal));
         }
     }
 
-    private void showSummary() {
-        List<Entity> all = entityService.getAllEntities();
+    private void printCountLine(List<Entity> list) {
+        Map<EntityType, Integer> counts = entityService.countByType(list);
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        System.out.println(
+                "Total: " + total
+                        + " | EMPLOYEE: " + counts.getOrDefault(EntityType.EMPLOYEE, 0)
+                        + " | VENDOR: " + counts.getOrDefault(EntityType.VENDOR, 0)
+                        + " | INVOICE: " + counts.getOrDefault(EntityType.INVOICE, 0));
+    }
 
-        System.out.println("\n--- Top 5 Risk Entities ---");
-        List<Entity> top = all.stream()
-                .sorted(Comparator.comparingInt(Entity::getRiskScore).reversed()
-                        .thenComparing(Entity::getName))
-                .limit(5)
-                .collect(Collectors.toList());
-        if (top.isEmpty()) {
-            System.out.println("No entities available.");
-        } else {
-            for (int i = 0; i < top.size(); i++) {
-                Entity e = top.get(i);
-                System.out.println(
-                        (i + 1) + ". " + e.getId() + " | " + e.getName()
-                                + " | Risk: " + e.getRiskScore()
-                                + " (" + e.getRiskTier() + ")");
-            }
-        }
-
-        System.out.println("\n--- Counts by Entity Type ---");
-        Map<EntityType, Integer> typeCounts = new EnumMap<>(EntityType.class);
-        for (EntityType type : EntityType.values()) {
-            typeCounts.put(type, 0);
-        }
-        for (Entity e : all) {
-            if (e.getType() != null) {
-                typeCounts.put(e.getType(), typeCounts.get(e.getType()) + 1);
-            }
-        }
-        for (EntityType type : EntityType.values()) {
-            System.out.println(type + ": " + typeCounts.get(type));
-        }
-
-        System.out.println("\n--- Counts by Relationship Status ---");
-        Map<RelationshipStatus, Integer> statusCounts = relationshipService.countByStatus();
-        for (RelationshipStatus status : RelationshipStatus.values()) {
-            System.out.println(status + ": " + statusCounts.get(status));
-        }
+    private void printInvoiceBlock(Invoice inv) {
+        System.out.println("[INVOICE] " + inv.getId() + " - " + inv.getName());
+        System.out.println(
+                "Amount: " + String.format("%.2f", inv.getAmount())
+                        + " | Date: " + inv.getInvoiceDate());
+        System.out.println(
+                "Approver ID: " + inv.getApproverId()
+                        + " | Vendor ID: " + inv.getVendorId());
+        System.out.println(
+                "Risk: " + inv.getRiskScore() + " (" + inv.getRiskTier() + ")");
     }
 
     private void loadDemoData() {
@@ -299,11 +296,23 @@ public class EntityMenu {
                 "INV-102", "Supply Dispatch Bill", 0,
                 120000.0, "EMP-002", "VEN-001", LocalDate.of(2026, 11, 5)));
 
+        System.out.println("Demo dataset loaded.");
+    }
+
+    private void loadDemoPayments() {
+        String[] loopVendors = { "VEN-001", "VEN-002", "VEN-003" };
+        for (String vendorId : loopVendors) {
+            if (findByIdFromAll(vendorId) == null) {
+                System.out.println("import demo_extended.csv first");
+                return;
+            }
+        }
+
         recordPaymentIfMissing("VEN-001", "VEN-002", 500000.0);
         recordPaymentIfMissing("VEN-002", "VEN-003", 490000.0);
         recordPaymentIfMissing("VEN-003", "VEN-001", 485000.0);
 
-        System.out.println("Demo dataset loaded.");
+        System.out.println("Demo payments loaded.");
     }
 
     private Entity findByIdFromAll(String id) {

@@ -2,8 +2,10 @@ package ui;
 
 import exception.DuplicateRecordException;
 import exception.InvalidEntityException;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import model.Relationship;
 import model.RelationshipStatus;
 import service.EntityService;
@@ -34,9 +36,10 @@ public class RelationshipMenu {
             System.out.println("5. Approve Suggested Relationship");
             System.out.println("6. Reject Suggested Relationship");
             System.out.println("7. Relationship Status Counts");
+            System.out.println("8. View Payments");
             System.out.println("0. Back");
 
-            int choice = input.readInt("Choose an option: ", 0, 7);
+            int choice = input.readInt("Choose an option: ", 0, 8);
             try {
                 switch (choice) {
                     case 1:
@@ -60,6 +63,9 @@ public class RelationshipMenu {
                     case 7:
                         showStatusCounts();
                         break;
+                    case 8:
+                        viewPayments();
+                        break;
                     case 0:
                         return;
                     default:
@@ -77,8 +83,9 @@ public class RelationshipMenu {
             System.out.println("No relationships found.");
             return;
         }
+        Map<String, String> names = entityService.nameLookup();
         for (Relationship r : all) {
-            printRelationship(r);
+            printRelationship(r, names);
         }
     }
 
@@ -89,8 +96,9 @@ public class RelationshipMenu {
             System.out.println("No relationships found with status: " + status);
             return;
         }
+        Map<String, String> names = entityService.nameLookup();
         for (Relationship r : matches) {
-            printRelationship(r);
+            printRelationship(r, names);
         }
     }
 
@@ -129,20 +137,74 @@ public class RelationshipMenu {
         System.out.println("\n--- Counts by Relationship Status ---");
         Map<RelationshipStatus, Integer> counts = relationshipService.countByStatus();
         for (RelationshipStatus status : RelationshipStatus.values()) {
-            System.out.println(status + ": " + counts.get(status));
+            System.out.println(status + ": " + counts.getOrDefault(status, 0));
         }
     }
 
+    private void viewPayments() {
+        List<Relationship> payments = relationshipService.findPayments();
+        if (payments.isEmpty()) {
+            System.out.println("No payment relationships found.");
+            return;
+        }
+
+        Map<String, String> names = entityService.nameLookup();
+        System.out.println("\n--- Payment Relationships ---");
+        for (Relationship p : payments) {
+            System.out.println(formatRelationship(p, names));
+        }
+
+        DoubleSummaryStatistics stats = payments.stream()
+                .collect(Collectors.summarizingDouble(
+                        p -> p.getAmount() != null ? p.getAmount() : 0.0));
+
+        System.out.println(
+                "Total Payments: " + stats.getCount()
+                        + " | Total Amount: " + String.format("%.2f", stats.getSum()));
+    }
+
     public static String formatRelationship(Relationship r, Map<String, String> names) {
-        return "";
+        if (r == null) {
+            return "";
+        }
+        Map<String, String> safeNames = names != null ? names : Map.of();
+        String sourceLabel = formatEntityRef(r.getSourceId(), safeNames);
+        String targetLabel = formatEntityRef(r.getTargetId(), safeNames);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(r.getId() != null ? r.getId() : "N/A")
+                .append(" | ")
+                .append(sourceLabel)
+                .append(" -> ")
+                .append(targetLabel);
+
+        if (r.getLabel() != null && !r.getLabel().isBlank()) {
+            sb.append(" [").append(r.getLabel()).append("]");
+        }
+        if (r.getAmount() != null) {
+            sb.append(" | Amount: ").append(String.format("%.2f", r.getAmount()));
+        }
+        sb.append(" | Status: ").append(r.getStatus());
+        return sb.toString();
+    }
+
+    private static String formatEntityRef(String id, Map<String, String> names) {
+        if (id == null) {
+            return "Unknown";
+        }
+        String name = names.get(id);
+        if (name != null && !name.isBlank()) {
+            return id + " (" + name + ")";
+        }
+        return id;
     }
 
     private void printRelationship(Relationship r) {
-        System.out.println(
-                r.getId()
-                        + " | " + r.getSourceId()
-                        + " -> " + r.getTargetId()
-                        + " | Status: " + r.getStatus());
+        printRelationship(r, entityService.nameLookup());
+    }
+
+    private void printRelationship(Relationship r, Map<String, String> names) {
+        System.out.println(formatRelationship(r, names));
     }
 
     private RelationshipStatus promptStatus() {
