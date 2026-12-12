@@ -237,4 +237,20 @@ public class RelationshipService {
         }
         return counts;
     }
+
+    public void removeLinksOf(String invoiceId) {
+        if (invoiceId == null || invoiceId.isBlank() || links == null) {
+            return;
+        }
+        List<Relationship> allLinks = links.findAll();
+        if (allLinks == null) {
+            return;
+        }
+        for (Relationship r : allLinks) {
+            if (r != null && r.getId() != null
+                    && (invoiceId.equals(r.getSourceId()) || invoiceId.equals(r.getTargetId()))) {
+                links.delete(r.getId());
+            }
+        }
+    }
 }

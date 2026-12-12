@@ -4,8 +4,10 @@ import exception.InvalidEntityException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import model.AuditLog;
 import model.ConcentrationFlag;
 import model.Entity;
+import service.AuditService;
 import service.EntityService;
 import service.ReportService;
 import util.ConsoleInput;
@@ -13,11 +15,21 @@ import util.ConsoleInput;
 public class ReportMenu {
     private final ReportService reportService;
     private final EntityService entityService;
+    private final AuditService auditService;
     private final ConsoleInput input;
 
     public ReportMenu(ReportService reportService, EntityService entityService, ConsoleInput input) {
+        this(reportService, entityService, null, input);
+    }
+
+    public ReportMenu(
+            ReportService reportService,
+            EntityService entityService,
+            AuditService auditService,
+            ConsoleInput input) {
         this.reportService = reportService;
         this.entityService = entityService;
+        this.auditService = auditService;
         this.input = input;
     }
 
@@ -27,9 +39,10 @@ public class ReportMenu {
             System.out.println("1. Top 5 Riskiest");
             System.out.println("2. Approval Concentration (Automatic)");
             System.out.println("3. Large-Invoice Concentration");
+            System.out.println("4. View Audit Log");
             System.out.println("0. Back");
 
-            int choice = input.readInt("Choose an option: ", 0, 3);
+            int choice = input.readInt("Choose an option: ", 0, 4);
 
             try {
                 switch (choice) {
@@ -42,10 +55,13 @@ public class ReportMenu {
                     case 3:
                         handleLargeInvoiceConcentration();
                         break;
+                    case 4:
+                        handleAuditLog();
+                        break;
                     case 0:
                         return;
                     default:
-                        System.out.println("Choose 1-3 or 0 to go back.");
+                        System.out.println("Choose 1-4 or 0 to go back.");
                         break;
                 }
             } catch (InvalidEntityException ex) {
@@ -58,7 +74,7 @@ public class ReportMenu {
         List<Entity> top = reportService.top5();
         System.out.println("\n=== Top 5 Riskiest Entities ===");
         if (top == null || top.isEmpty()) {
-            System.out.println("No vendor meets the criteria.");
+            System.out.println("No entities found.");
             return;
         }
         int rank = 1;
@@ -101,6 +117,27 @@ public class ReportMenu {
         Map<String, String> names = buildNameLookup();
         for (ConcentrationFlag flag : flags) {
             printFlag(flag, names, Double.valueOf(minAmount));
+        }
+    }
+
+    private void handleAuditLog() {
+        System.out.println("\n=== Audit Log (Newest First) ===");
+        if (auditService == null) {
+            System.out.println("Audit log service is not configured.");
+            return;
+        }
+        List<AuditLog> logs = auditService.findAllNewestFirst();
+        if (logs == null || logs.isEmpty()) {
+            System.out.println("No audit log entries found.");
+            return;
+        }
+        for (AuditLog entry : logs) {
+            if (entry != null) {
+                String ts = entry.getTimestamp() != null ? entry.getTimestamp().toString() : "N/A";
+                String target = entry.getTargetId() != null ? entry.getTargetId() : "-";
+                System.out.println("#" + entry.getLogId() + " | " + ts + " | "
+                        + entry.getAction() + " | target=" + target);
+            }
         }
     }
 
