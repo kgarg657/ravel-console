@@ -120,6 +120,10 @@ public class RelationshipService {
                 null);
         addLink(approvedBy);
 
+        if (Boolean.getBoolean("ravel.failLinks")) {
+            throw new RuntimeException("Simulated link failure after first link for invoice " + invoiceId);
+        }
+
         Relationship payableTo = new Relationship(
                 ids.nextLinkId(),
                 invoiceId,

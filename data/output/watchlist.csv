@@ -1,0 +1,3 @@
+id,type,name,risk_score,risk_tier
+VEN-003,VENDOR,"ACME, ""Prime"" Corp",75,HIGH
+VEN-002,VENDOR,Bright Supplies,45,MEDIUM

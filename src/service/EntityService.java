@@ -2,42 +2,128 @@ package service;
 
 import dao.CaseDAO;
 import dao.EntityDAO;
+import exception.DuplicateRecordException;
 import exception.InvalidEntityException;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
+import model.Employee;
 import model.Entity;
 import model.EntityType;
+import model.Invoice;
+import model.Vendor;
 
 public class EntityService {
     private final EntityDAO entityDAO;
     private final CaseDAO caseDAO;
+    private final RelationshipService relationshipService;
+    private final Set<String> registeredIds = new HashSet<>();
 
     public EntityService(EntityDAO entityDAO, CaseDAO caseDAO) {
+        this(entityDAO, caseDAO, null);
+    }
+
+    public EntityService(
+            EntityDAO entityDAO,
+            CaseDAO caseDAO,
+            RelationshipService relationshipService) {
         if (entityDAO == null || caseDAO == null) {
             throw new IllegalArgumentException("EntityDAO and CaseDAO cannot be null.");
         }
         this.entityDAO = entityDAO;
         this.caseDAO = caseDAO;
+        this.relationshipService = relationshipService;
     }
 
     public void registerEntity(Entity entity) {
         if (entity == null) {
             throw new InvalidEntityException("Entity cannot be null.");
         }
+        String id = entity.getId();
+        if (id != null && (registeredIds.contains(id) || entityDAO.findById(id) != null)) {
+            registeredIds.add(id);
+            throw new DuplicateRecordException("Entity already exists with id: " + id);
+        }
         entityDAO.save(entity);
+        if (id != null) {
+            registeredIds.add(id);
+        }
+    }
+
+    public void registerInvoice(Invoice invoice) {
+        if (invoice == null) {
+            throw new InvalidEntityException("Invoice cannot be null.");
+        }
+        if (invoice.getAmount() <= 0) {
+            throw new InvalidEntityException("Invoice amount must be greater than 0.");
+        }
+
+        Entity approver = entityDAO.findById(invoice.getApproverId());
+        if (!(approver instanceof Employee)) {
+            throw new InvalidEntityException(
+                    "Invoice approver must be an existing Employee: " + invoice.getApproverId());
+        }
+
+        Entity vendor = entityDAO.findById(invoice.getVendorId());
+        if (!(vendor instanceof Vendor)) {
+            throw new InvalidEntityException(
+                    "Invoice vendor must be an existing Vendor: " + invoice.getVendorId());
+        }
+
+        if (relationshipService == null) {
+            throw new IllegalStateException("RelationshipService is not configured for invoice registration.");
+        }
+
+        String invoiceId = invoice.getId();
+        if (invoiceId != null && (registeredIds.contains(invoiceId) || entityDAO.findById(invoiceId) != null)) {
+            registeredIds.add(invoiceId);
+            throw new DuplicateRecordException("Invoice already exists with id: " + invoiceId);
+        }
+
+        entityDAO.save(invoice);
+        if (invoiceId != null) {
+            registeredIds.add(invoiceId);
+        }
+
+        try {
+            relationshipService.createInvoiceLinks(invoice);
+        } catch (RuntimeException ex) {
+            try {
+                relationshipService.removeLinksOf(invoiceId);
+            } finally {
+                if (invoiceId != null) {
+                    entityDAO.delete(invoiceId);
+                    registeredIds.remove(invoiceId);
+                }
+            }
+            throw ex;
+        }
     }
 
     public Entity getEntityById(String id) {
-        return entityDAO.findById(id);
+        Entity found = entityDAO.findById(id);
+        if (found != null && found.getId() != null) {
+            registeredIds.add(found.getId());
+        }
+        return found;
     }
 
     public List<Entity> getAllEntities() {
-        return entityDAO.findAll();
+        List<Entity> all = entityDAO.findAll();
+        if (all != null) {
+            for (Entity e : all) {
+                if (e != null && e.getId() != null) {
+                    registeredIds.add(e.getId());
+                }
+            }
+        }
+        return all;
     }
 
     public void updateEntity(Entity entity) {
@@ -49,28 +135,25 @@ public class EntityService {
 
     public void delete(String id) {
         if (id == null || id.isBlank()) {
-            System.out.println("Entity ID cannot be blank.");
-            return;
+            throw new InvalidEntityException("Entity ID cannot be blank.");
         }
 
         String activeCaseId = caseDAO.findActiveCaseIdFor(id);
         if (activeCaseId != null) {
-            System.out.println(
+            throw new InvalidEntityException(
                     "Cannot delete entity " + id + " because it is linked to active case " + activeCaseId + ".");
-            return;
         }
 
         try {
             entityDAO.delete(id);
-            System.out.println("Entity " + id + " deleted.");
+            registeredIds.remove(id);
         } catch (RuntimeException e) {
             if (isForeignKeyViolation(e)) {
-                System.out.println(
+                throw new InvalidEntityException(
                         "Cannot delete entity " + id
                                 + " because it is still referenced by existing cases, relationships, or audit logs.");
-            } else {
-                throw e;
             }
+            throw e;
         }
     }
 
@@ -95,7 +178,7 @@ public class EntityService {
     }
 
     public Map<String, String> nameLookup() {
-        List<Entity> all = entityDAO.findAll();
+        List<Entity> all = getAllEntities();
         if (all == null || all.isEmpty()) {
             return Map.of();
         }

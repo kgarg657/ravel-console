@@ -1,4 +1,5 @@
 package dao;
+
 import database.DBConnection;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -11,6 +12,12 @@ import java.util.List;
 import model.AuditLog;
 
 public class AuditLogDAO {
+
+    public void insert(String action, String targetId) throws SQLException {
+        try (Connection conn = DBConnection.get()) {
+            insert(conn, action, targetId);
+        }
+    }
 
     public void insert(Connection conn, String action, String targetId) throws SQLException {
         if (Boolean.getBoolean("ravel.failAudit")) {
