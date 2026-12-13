@@ -23,6 +23,7 @@ public class EntityService {
     private final EntityDAO entityDAO;
     private final CaseDAO caseDAO;
     private final RelationshipService relationshipService;
+    private AuditService auditService;
     private final Set<String> registeredIds = new HashSet<>();
 
     public EntityService(EntityDAO entityDAO, CaseDAO caseDAO) {
@@ -53,6 +54,9 @@ public class EntityService {
         entityDAO.save(entity);
         if (id != null) {
             registeredIds.add(id);
+        }
+        if (auditService != null) {
+            auditService.log("REGISTERED " + id, id);
         }
     }
 
@@ -104,6 +108,11 @@ public class EntityService {
             }
             throw ex;
         }
+
+        if (auditService != null) {
+            auditService.log("REGISTERED " + invoiceId, invoiceId);
+            auditService.log("INVOICE LINKS " + invoiceId, invoiceId);
+        }
     }
 
     public Entity getEntityById(String id) {
@@ -131,6 +140,70 @@ public class EntityService {
             throw new InvalidEntityException("Entity cannot be null.");
         }
         entityDAO.update(entity);
+        if (auditService != null) {
+            auditService.log("UPDATED " + entity.getId(), entity.getId());
+        }
+    }
+
+    public void updateInvoice(Invoice invoice) {
+        if (invoice == null) {
+            throw new InvalidEntityException("Invoice cannot be null.");
+        }
+        if (invoice.getAmount() <= 0) {
+            throw new InvalidEntityException("Invoice amount must be greater than 0.");
+        }
+
+        Entity approver = entityDAO.findById(invoice.getApproverId());
+        if (!(approver instanceof Employee)) {
+            throw new InvalidEntityException(
+                    "Invoice approver must be an existing Employee: " + invoice.getApproverId());
+        }
+
+        Entity vendor = entityDAO.findById(invoice.getVendorId());
+        if (!(vendor instanceof Vendor)) {
+            throw new InvalidEntityException(
+                    "Invoice vendor must be an existing Vendor: " + invoice.getVendorId());
+        }
+
+        String invoiceId = invoice.getId();
+        Entity existingRaw = entityDAO.findById(invoiceId);
+        if (!(existingRaw instanceof Invoice existingInvoice)) {
+            throw new InvalidEntityException("Invoice not found: " + invoiceId);
+        }
+
+        boolean approverChanged = !Objects.equals(existingInvoice.getApproverId(), invoice.getApproverId());
+        boolean vendorChanged = !Objects.equals(existingInvoice.getVendorId(), invoice.getVendorId());
+
+        if ((approverChanged || vendorChanged) && relationshipService == null) {
+            throw new IllegalStateException("RelationshipService is not configured for updating invoice links.");
+        }
+
+        entityDAO.update(invoice);
+
+        boolean linksReplaced = false;
+        try {
+            if (approverChanged) {
+                relationshipService.replaceInvoiceLink(invoiceId, "APPROVED_BY", invoice.getApproverId());
+                linksReplaced = true;
+            }
+            if (vendorChanged) {
+                relationshipService.replaceInvoiceLink(invoiceId, "PAYABLE_TO", invoice.getVendorId());
+                linksReplaced = true;
+            }
+        } catch (RuntimeException ex) {
+            try {
+                entityDAO.update(existingInvoice);
+            } catch (RuntimeException ignored) {
+            }
+            throw ex;
+        }
+
+        if (auditService != null) {
+            auditService.log("UPDATED " + invoiceId, invoiceId);
+            if (linksReplaced) {
+                auditService.log("INVOICE LINKS " + invoiceId, invoiceId);
+            }
+        }
     }
 
     public void delete(String id) {
@@ -144,6 +217,11 @@ public class EntityService {
                     "Cannot delete entity " + id + " because it is linked to active case " + activeCaseId + ".");
         }
 
+        if (relationshipService != null && relationshipService.hasLinks(id)) {
+            throw new InvalidEntityException(
+                    "Cannot delete entity " + id + " because it still has existing relationships.");
+        }
+
         try {
             entityDAO.delete(id);
             registeredIds.remove(id);
@@ -154,6 +232,10 @@ public class EntityService {
                                 + " because it is still referenced by existing cases, relationships, or audit logs.");
             }
             throw e;
+        }
+
+        if (auditService != null) {
+            auditService.log("DELETED " + id, id);
         }
     }
 
@@ -207,5 +289,9 @@ public class EntityService {
             current = current.getCause();
         }
         return false;
+    }
+
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
     }
 }

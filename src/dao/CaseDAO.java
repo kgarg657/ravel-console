@@ -15,24 +15,24 @@ import model.FraudType;
 public class CaseDAO {
 
     private static final String INSERT_CASE_SQL = """
-            INSERT INTO audit_case (case_id, title, fraud_type, status)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO audit_case (case_id, title, fraud_type, status, max_auditors)
+            VALUES (?, ?, ?, ?, ?)
             """;
 
     private static final String SELECT_CASE_BY_ID_SQL = """
-            SELECT case_id, title, fraud_type, status
+            SELECT case_id, title, fraud_type, status, max_auditors
             FROM audit_case
             WHERE case_id = ?
             """;
 
     private static final String SELECT_ALL_CASES_SQL = """
-            SELECT case_id, title, fraud_type, status
+            SELECT case_id, title, fraud_type, status, max_auditors
             FROM audit_case
             """;
 
     private static final String UPDATE_CASE_SQL = """
             UPDATE audit_case
-            SET title = ?, fraud_type = ?, status = ?
+            SET title = ?, fraud_type = ?, status = ?, max_auditors = ?
             WHERE case_id = ?
             """;
 
@@ -76,6 +76,7 @@ public class CaseDAO {
             ps.setString(2, auditCase.getTitle());
             ps.setString(3, auditCase.getFraudType().name());
             ps.setString(4, auditCase.getStatus().name());
+            ps.setInt(5, auditCase.getMaxAuditors());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Failed to save audit case: " + auditCase.getId(), e);
@@ -120,7 +121,8 @@ public class CaseDAO {
             ps.setString(1, auditCase.getTitle());
             ps.setString(2, auditCase.getFraudType().name());
             ps.setString(3, auditCase.getStatus().name());
-            ps.setString(4, auditCase.getId());
+            ps.setInt(4, auditCase.getMaxAuditors());
+            ps.setString(5, auditCase.getId());
 
             int updated = ps.executeUpdate();
             if (updated == 0) {
@@ -211,6 +213,10 @@ public class CaseDAO {
         String title = rs.getString("title");
         FraudType fraudType = FraudType.valueOf(rs.getString("fraud_type"));
         CaseStatus status = CaseStatus.valueOf(rs.getString("status"));
+        int maxAuditors = rs.getInt("max_auditors");
+        if (maxAuditors < 1) {
+            maxAuditors = 2;
+        }
 
         List<String> entityIds = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(SELECT_ENTITY_IDS_BY_CASE_SQL)) {
@@ -226,8 +232,6 @@ public class CaseDAO {
             entityIds.add("UNKNOWN");
         }
 
-        AuditCase auditCase = new AuditCase(id, title, fraudType, entityIds);
-        auditCase.setStatus(status);
-        return auditCase;
+        return new AuditCase(id, title, fraudType, status, maxAuditors, entityIds);
     }
 }

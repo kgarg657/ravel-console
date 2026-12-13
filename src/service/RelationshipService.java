@@ -1,9 +1,9 @@
 package service;
 
 import dao.AuditLogDAO;
-import database.DBConnection;
 import dao.EntityDAO;
 import dao.RelationshipDAO;
+import database.DBConnection;
 import exception.DuplicateRecordException;
 import exception.InvalidEntityException;
 import java.sql.Connection;
@@ -27,6 +27,7 @@ public class RelationshipService {
     private final RelationshipDAO relationshipDAO;
     private final EntityDAO entityDAO;
     private final AuditLogDAO auditLogDAO;
+    private AuditService auditService;
 
     public RelationshipService(
             Repository<Relationship> links,
@@ -134,6 +135,85 @@ public class RelationshipService {
         addLink(payableTo);
     }
 
+    public void replaceInvoiceLink(String invoiceId, String label, String newTargetId) {
+        if (invoiceId == null || invoiceId.isBlank()) {
+            throw new InvalidEntityException("Invoice ID cannot be blank.");
+        }
+        if (label == null || label.isBlank()) {
+            throw new InvalidEntityException("Link label cannot be blank.");
+        }
+        if (newTargetId == null || newTargetId.isBlank()) {
+            throw new InvalidEntityException("New target ID cannot be blank.");
+        }
+        if (ids == null) {
+            throw new IllegalStateException("IdGenerator is not configured for replacing invoice links.");
+        }
+
+        String cleanInvoiceId = invoiceId.trim();
+        String cleanLabel = label.trim();
+        String cleanTargetId = newTargetId.trim();
+
+        Relationship existingLink = findInvoiceLink(cleanInvoiceId, cleanLabel);
+
+        String newSourceId;
+        String newDestId;
+        if ("APPROVED_BY".equals(cleanLabel)) {
+            newSourceId = cleanTargetId;
+            newDestId = cleanInvoiceId;
+        } else if ("PAYABLE_TO".equals(cleanLabel)) {
+            newSourceId = cleanInvoiceId;
+            newDestId = cleanTargetId;
+        } else {
+            throw new InvalidEntityException("Unsupported invoice link label: " + cleanLabel);
+        }
+
+        if (existingLink != null
+                && newSourceId.equals(existingLink.getSourceId())
+                && newDestId.equals(existingLink.getTargetId())) {
+            return;
+        }
+
+        Relationship newLink = new Relationship(
+                ids.nextLinkId(),
+                newSourceId,
+                newDestId,
+                cleanLabel,
+                RelationshipStatus.APPROVED,
+                null);
+
+        addLink(newLink);
+
+        if (existingLink != null && existingLink.getId() != null) {
+            try {
+                links.delete(existingLink.getId());
+            } catch (RuntimeException deleteEx) {
+                try {
+                    links.delete(newLink.getId());
+                } catch (RuntimeException ignored) {
+                }
+                throw deleteEx;
+            }
+        }
+    }
+
+    private Relationship findInvoiceLink(String invoiceId, String label) {
+        if (links == null || links.findAll() == null) {
+            return null;
+        }
+        for (Relationship r : links.findAll()) {
+            if (r == null || !label.equals(r.getLabel())) {
+                continue;
+            }
+            if ("APPROVED_BY".equals(label) && invoiceId.equals(r.getTargetId())) {
+                return r;
+            }
+            if ("PAYABLE_TO".equals(label) && invoiceId.equals(r.getSourceId())) {
+                return r;
+            }
+        }
+        return null;
+    }
+
     public void recordPayment(String srcVendorId, String tgtVendorId, double amount) {
         if (srcVendorId == null || tgtVendorId == null || srcVendorId.equals(tgtVendorId)) {
             throw new InvalidEntityException("Payment requires two distinct vendor IDs.");
@@ -155,6 +235,10 @@ public class RelationshipService {
                 RelationshipStatus.APPROVED,
                 Double.valueOf(amount));
         addLink(payment);
+
+        if (auditService != null) {
+            auditService.log("PAYMENT " + srcVendorId + ">" + tgtVendorId, payment.getId());
+        }
     }
 
     public void approve(String linkId) {
@@ -202,6 +286,10 @@ public class RelationshipService {
             second.addRisk(15);
             entities.update(second);
         }
+
+        if (auditService != null) {
+            auditService.log("APPROVED " + linkId, linkId);
+        }
     }
 
     public void reject(String linkId) {
@@ -214,6 +302,10 @@ public class RelationshipService {
         }
         r.setStatus(RelationshipStatus.REJECTED);
         links.update(r);
+
+        if (auditService != null) {
+            auditService.log("REJECTED " + linkId, linkId);
+        }
     }
 
     public boolean hasLinks(String entityId) {
@@ -256,5 +348,9 @@ public class RelationshipService {
                 links.delete(r.getId());
             }
         }
+    }
+
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
     }
 }

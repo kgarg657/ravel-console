@@ -25,6 +25,7 @@ public class DetectionService {
 
     private final RelationshipService relationshipService;
     private final IdGenerator idGenerator;
+    private AuditService auditService;
     private final List<RiskRule> rules = new ArrayList<>();
 
     public DetectionService(RelationshipService relationshipService, IdGenerator idGenerator) {
@@ -127,6 +128,11 @@ public class DetectionService {
         }
 
         Map<String, Map<RelationshipStatus, Long>> totals = linkTotals();
+
+        if (auditService != null) {
+            auditService.log("DETECTION RUN new=" + newLinks.size(), "DETECTION");
+        }
+
         return new DetectionReport(
                 safeEntities.size(),
                 countsByRule,
@@ -134,5 +140,9 @@ public class DetectionService {
                 existingCountsByRule,
                 totals
         );
+    }
+
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
     }
 }

@@ -13,6 +13,7 @@ import model.FraudType;
 public class CaseService {
     private final CaseDAO caseDAO;
     private final EntityDAO entityDAO;
+    private AuditService auditService;
 
     public CaseService(CaseDAO caseDAO, EntityDAO entityDAO) {
         if (caseDAO == null || entityDAO == null) {
@@ -50,6 +51,10 @@ public class CaseService {
             caseDAO.addEntityToCase(auditCase.getId(), entityId);
         }
 
+        if (auditService != null) {
+            auditService.log("CASE OPENED " + auditCase.getId(), auditCase.getId());
+        }
+
         return auditCase;
     }
 
@@ -81,6 +86,10 @@ public class CaseService {
                 .orElseThrow(() -> new InvalidEntityException("Case not found: " + caseId));
         existingCase.setStatus(newStatus);
         caseDAO.update(existingCase);
+
+        if (auditService != null) {
+            auditService.log("CASE STATUS " + caseId, caseId);
+        }
     }
 
     public Optional<AuditCase> findCaseById(String caseId) {
@@ -93,5 +102,9 @@ public class CaseService {
 
     public String findActiveCaseIdForEntity(String entityId) {
         return caseDAO.findActiveCaseIdFor(entityId);
+    }
+
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
     }
 }

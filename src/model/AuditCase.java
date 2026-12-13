@@ -1,11 +1,10 @@
 package model;
+
+import exception.InvalidEntityException;
 import java.util.ArrayList;
 import java.util.List;
 
-import exception.InvalidEntityException;
-
-
-public class AuditCase implements HasId{
+public class AuditCase implements HasId {
     private final String caseId;
     private final String title;
     private final FraudType fraudType;
@@ -13,20 +12,20 @@ public class AuditCase implements HasId{
     private final int maxAuditors;
     private final List<String> entityIds;
 
-    AuditCase(String caseId, String title, FraudType fraudType, CaseStatus status, int maxAuditors, List<String> entityIds){
+    public AuditCase(String caseId, String title, FraudType fraudType, CaseStatus status, int maxAuditors, List<String> entityIds) {
         if (caseId == null || caseId.trim().isEmpty()) {
             throw new InvalidEntityException("Case ID cannot be blank.");
         }
         if (title == null || title.trim().isEmpty()) {
             throw new InvalidEntityException("Case title cannot be blank.");
         }
-        if (fraudType == null){
+        if (fraudType == null) {
             throw new InvalidEntityException("Fraud Type cannot be null.");
         }
-        if (status == null){
+        if (status == null) {
             throw new InvalidEntityException("Relationship status cannot be null.");
         }
-        if(maxAuditors<1){
+        if (maxAuditors < 1) {
             throw new InvalidEntityException("Please enter a valid no. of Auditors.");
         }
         if (entityIds == null || entityIds.isEmpty()) {
@@ -98,4 +97,3 @@ public class AuditCase implements HasId{
         }
     }
 }
-
