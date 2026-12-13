@@ -19,8 +19,7 @@ public class GraphMenu {
     private static final List<String> SHARED_LABELS = List.of(
             "SHARED_PHONE",
             "SHARED_GST",
-            "SHARED_BANK"
-    );
+            "SHARED_BANK");
 
     private final DetectionService detectionService;
     private final GraphService graphService;
@@ -54,32 +53,25 @@ public class GraphMenu {
             System.out.println("0. Back");
 
             int choice = input.readInt("Choose an option: ", 0, 5);
+            if (choice == 0) {
+                return;
+            }
 
             try {
                 switch (choice) {
-                    case 1:
-                        handleRunDetection();
-                        break;
-                    case 2:
-                        handleReviewSuggestedLinks();
-                        break;
-                    case 3:
-                        handleFindPath();
-                        break;
-                    case 4:
-                        handleDetectLoops();
-                        break;
-                    case 5:
-                        handleRecordPayment();
-                        break;
-                    case 0:
-                        return;
-                    default:
-                        System.out.println("Choose 1-5 or 0 to go back.");
-                        break;
+                    case 1 -> handleRunDetection();
+                    case 2 -> handleReviewSuggestedLinks();
+                    case 3 -> handleFindPath();
+                    case 4 -> handleDetectLoops();
+                    case 5 -> handleRecordPayment();
+                    default -> System.out.println("Choose 1-5 or 0 to go back.");
                 }
             } catch (InvalidEntityException | DuplicateRecordException ex) {
-                System.out.println("[Error] " + ex.getMessage());
+                System.out.println(ex.getMessage());
+            } catch (Exception ex) {
+                String msg = ex.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? ex.getClass().getSimpleName() : msg));
             }
         }
     }

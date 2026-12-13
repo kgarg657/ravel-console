@@ -40,39 +40,29 @@ public class RelationshipMenu {
             System.out.println("0. Back");
 
             int choice = input.readInt("Choose an option: ", 0, 8);
+            if (choice == 0) {
+                return;
+            }
+
             try {
                 switch (choice) {
-                    case 1:
-                        listAll();
-                        break;
-                    case 2:
-                        filterByStatus();
-                        break;
-                    case 3:
-                        findById();
-                        break;
-                    case 4:
-                        recordPayment();
-                        break;
-                    case 5:
-                        approveLink();
-                        break;
-                    case 6:
-                        rejectLink();
-                        break;
-                    case 7:
-                        showStatusCounts();
-                        break;
-                    case 8:
-                        viewPayments();
-                        break;
-                    case 0:
-                        return;
-                    default:
-                        break;
+                    case 1 -> listAll();
+                    case 2 -> filterByStatus();
+                    case 3 -> findById();
+                    case 4 -> recordPayment();
+                    case 5 -> approveLink();
+                    case 6 -> rejectLink();
+                    case 7 -> showStatusCounts();
+                    case 8 -> viewPayments();
+                    default -> {
+                    }
                 }
             } catch (InvalidEntityException | DuplicateRecordException ex) {
-                System.out.println("[Error] " + ex.getMessage());
+                System.out.println(ex.getMessage());
+            } catch (Exception ex) {
+                String msg = ex.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? ex.getClass().getSimpleName() : msg));
             }
         }
     }

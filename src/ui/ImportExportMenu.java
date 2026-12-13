@@ -54,8 +54,10 @@ public class ImportExportMenu {
                     case 3 -> exportAuditLog();
                     default -> System.out.println("Choose 1-3 or 0 to go back.");
                 }
-            } catch (RuntimeException ex) {
-                System.out.println("Unexpected error: " + ex.getMessage());
+            } catch (Exception ex) {
+                String msg = ex.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? ex.getClass().getSimpleName() : msg));
             }
         }
     }

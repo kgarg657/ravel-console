@@ -57,14 +57,21 @@ public class CaseMenu {
             System.out.println("0. Back");
 
             int choice = consoleInput.readInt("Choose an option: ", 0, 10);
-            switch (choice) {
-                case 1 -> caseSubMenu();
-                case 2 -> ConcurrencyDemo.run();
-                case 3 -> runQueueDemo();
-                case 0 -> {
-                    return;
+            if (choice == 0) {
+                return;
+            }
+
+            try {
+                switch (choice) {
+                    case 1 -> caseSubMenu();
+                    case 2 -> ConcurrencyDemo.run();
+                    case 3 -> runQueueDemo();
+                    default -> System.out.println("Invalid option.");
                 }
-                default -> System.out.println("Invalid option.");
+            } catch (Exception e) {
+                String msg = e.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? e.getClass().getSimpleName() : msg));
             }
         }
     }
@@ -87,19 +94,24 @@ public class CaseMenu {
             System.out.println("0. Back");
 
             int choice = consoleInput.readInt("Choose an option: ", 0, 4);
+            if (choice == 0) {
+                return;
+            }
+
             try {
                 switch (choice) {
                     case 1 -> listCases();
                     case 2 -> openCase();
                     case 3 -> viewCase();
                     case 4 -> changeStatus();
-                    case 0 -> {
-                        return;
-                    }
                     default -> System.out.println("Invalid option.");
                 }
             } catch (CaseAlreadyActiveException | InvalidEntityException | IllegalStateException e) {
-                System.out.println("[Error] " + e.getMessage());
+                System.out.println(e.getMessage());
+            } catch (Exception e) {
+                String msg = e.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? e.getClass().getSimpleName() : msg));
             }
         }
     }
@@ -138,7 +150,7 @@ public class CaseMenu {
         String caseId = consoleInput.readNonBlank("Case ID: ");
         Optional<AuditCase> found = caseService.findCaseById(caseId);
         if (found.isEmpty()) {
-            System.out.println("Case not found: " + caseId.trim().toUpperCase());
+            System.out.println("Case " + caseId.trim().toUpperCase() + " not found");
         } else {
             System.out.println(found.get());
         }

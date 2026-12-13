@@ -43,29 +43,24 @@ public class ReportMenu {
             System.out.println("0. Back");
 
             int choice = input.readInt("Choose an option: ", 0, 4);
+            if (choice == 0) {
+                return;
+            }
 
             try {
                 switch (choice) {
-                    case 1:
-                        handleTop5();
-                        break;
-                    case 2:
-                        handleApprovalConcentration();
-                        break;
-                    case 3:
-                        handleLargeInvoiceConcentration();
-                        break;
-                    case 4:
-                        handleAuditLog();
-                        break;
-                    case 0:
-                        return;
-                    default:
-                        System.out.println("Choose 1-4 or 0 to go back.");
-                        break;
+                    case 1 -> handleTop5();
+                    case 2 -> handleApprovalConcentration();
+                    case 3 -> handleLargeInvoiceConcentration();
+                    case 4 -> handleAuditLog();
+                    default -> System.out.println("Choose 1-4 or 0 to go back.");
                 }
             } catch (InvalidEntityException ex) {
-                System.out.println("[Error] " + ex.getMessage());
+                System.out.println(ex.getMessage());
+            } catch (Exception ex) {
+                String msg = ex.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? ex.getClass().getSimpleName() : msg));
             }
         }
     }

@@ -12,6 +12,7 @@ import model.Entity;
 import model.EntityType;
 import model.Invoice;
 import model.Vendor;
+import service.AuditService;
 import service.EntityService;
 import service.RelationshipService;
 import util.ConsoleInput;
@@ -20,14 +21,24 @@ public class EntityMenu {
     private final EntityService entityService;
     private final RelationshipService relationshipService;
     private final ConsoleInput input;
+    private final AuditService auditService;
 
     public EntityMenu(
             EntityService entityService,
             RelationshipService relationshipService,
             ConsoleInput input) {
+        this(entityService, relationshipService, input, null);
+    }
+
+    public EntityMenu(
+            EntityService entityService,
+            RelationshipService relationshipService,
+            ConsoleInput input,
+            AuditService auditService) {
         this.entityService = entityService;
         this.relationshipService = relationshipService;
         this.input = input;
+        this.auditService = auditService;
     }
 
     public void show() {
@@ -46,6 +57,10 @@ public class EntityMenu {
             System.out.println("0. Back");
 
             int choice = input.readInt("Choose an option: ", 0, 10);
+            if (choice == 0) {
+                return;
+            }
+
             try {
                 switch (choice) {
                     case 1 -> registerEmployee();
@@ -58,16 +73,15 @@ public class EntityMenu {
                     case 8 -> filterByType();
                     case 9 -> loadDemoData();
                     case 10 -> loadDemoPayments();
-                    case 0 -> {
-                        return;
-                    }
                     default -> {
                     }
                 }
             } catch (InvalidEntityException | DuplicateRecordException ex) {
-                System.out.println("[Error] " + ex.getMessage());
-            } catch (RuntimeException ex) {
-                System.out.println("[Error] " + ex.getMessage());
+                System.out.println(ex.getMessage());
+            } catch (Exception ex) {
+                String msg = ex.getMessage();
+                System.out.println(
+                        "Unexpected error: " + (msg == null || msg.isBlank() ? ex.getClass().getSimpleName() : msg));
             }
         }
     }
@@ -138,7 +152,7 @@ public class EntityMenu {
         String id = input.readNonBlank("Enter Entity ID: ");
         Entity found = findByIdFromAll(id);
         if (found == null) {
-            System.out.println("No entity found with ID: " + id);
+            System.out.println("Entity " + id + " not found");
             return;
         }
         System.out.println(found.describe());
@@ -148,7 +162,7 @@ public class EntityMenu {
         String id = input.readNonBlank("Enter Entity ID to update: ");
         Entity existing = findByIdFromAll(id);
         if (existing == null) {
-            System.out.println("No entity found with ID: " + id);
+            System.out.println("Entity " + id + " not found");
             return;
         }
 
@@ -297,6 +311,9 @@ public class EntityMenu {
                 120000.0, "EMP-002", "VEN-001", LocalDate.of(2026, 11, 5)));
 
         System.out.println("Demo dataset loaded.");
+        if (auditService != null) {
+            auditService.log("DEMO LOADED basic", "DEMO_BASIC");
+        }
     }
 
     private void loadDemoPayments() {
@@ -313,6 +330,9 @@ public class EntityMenu {
         recordPaymentIfMissing("VEN-003", "VEN-001", 485000.0);
 
         System.out.println("Demo payments loaded.");
+        if (auditService != null) {
+            auditService.log("DEMO LOADED payments", "DEMO_PAYMENTS");
+        }
     }
 
     private Entity findByIdFromAll(String id) {
