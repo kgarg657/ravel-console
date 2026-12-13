@@ -30,16 +30,22 @@ import util.IdGenerator;
 public class RavelApp {
 
     public static void main(String[] args) {
+        ConsoleInput consoleInput = new ConsoleInput();
+        IdGenerator idGenerator = new IdGenerator();
+
         EntityDAO entityDAO = new EntityDAO();
         CaseDAO caseDAO = new CaseDAO();
         RelationshipDAO relationshipDAO = new RelationshipDAO();
         AuditLogDAO auditLogDAO = new AuditLogDAO();
-        IdGenerator idGenerator = new IdGenerator();
 
-        if (!verifyDatabaseConnection()) {
+        boolean dbAvailable = verifyDatabaseConnection();
+        StorageMode mode = chooseMode(dbAvailable, consoleInput);
+
+        System.out.println("\n[Storage Mode: " + mode + "]");
+        if (mode == StorageMode.MEMORY) {
             System.out.println(
-                    "Warning: Could not connect to MySQL or load config/db.properties. Check your database setup before running DB operations.");
-        } else {
+                    "Warning: Running in MEMORY mode. Data is temporary and will be lost when the program exits.");
+        } else if (dbAvailable) {
             try {
                 idGenerator.initLinkCounter(relationshipDAO.findMaxLinkNumber());
                 idGenerator.initCaseCounter(caseDAO.findMaxCaseNumber());
@@ -48,7 +54,9 @@ public class RavelApp {
             }
         }
 
-        AuditService auditService = new AuditService(auditLogDAO);
+        AuditService auditService = (mode == StorageMode.MEMORY)
+                ? new AuditService()
+                : new AuditService(auditLogDAO);
         auditService.setOnWarning(msg -> System.out.println("[Audit Warning] " + msg));
 
         RelationshipService relationshipService = new RelationshipService(
@@ -58,6 +66,11 @@ public class RavelApp {
         DetectionService detectionService = new DetectionService(relationshipService, idGenerator);
         GraphService graphService = new GraphService(relationshipService);
         ReportService reportService = new ReportService(entityService);
+
+        relationshipService.setAuditService(auditService);
+        entityService.setAuditService(auditService);
+        caseService.setAuditService(auditService);
+        detectionService.setAuditService(auditService);
 
         detectionService.addRule(new SharedBankRule());
         detectionService.addRule(new SharedGstRule());
@@ -71,7 +84,22 @@ public class RavelApp {
                 graphService,
                 reportService,
                 auditService,
-                idGenerator);
+                idGenerator,
+                consoleInput);
+    }
+
+    private static StorageMode chooseMode(boolean dbAvailable, ConsoleInput consoleInput) {
+        if (dbAvailable) {
+            return StorageMode.MYSQL;
+        }
+        boolean useMemory = consoleInput.readYesNo(
+                "Database is unavailable. Switch to MEMORY mode for this session (data lost on exit)?");
+        if (useMemory) {
+            return StorageMode.MEMORY;
+        }
+        System.out.println(
+                "Warning: Staying in MYSQL mode while database is unreachable. DB operations may fail until connection is restored.");
+        return StorageMode.MYSQL;
     }
 
     private static boolean verifyDatabaseConnection() {
@@ -91,11 +119,12 @@ public class RavelApp {
             GraphService graphService,
             ReportService reportService,
             AuditService auditService,
-            IdGenerator idGenerator) {
-        ConsoleInput consoleInput = new ConsoleInput();
+            IdGenerator idGenerator,
+            ConsoleInput consoleInput) {
         CsvImporter csvImporter = new CsvImporter(entityService);
 
-        EntityMenu entityMenu = new EntityMenu(entityService, relationshipService, consoleInput);
+        EntityMenu entityMenu = new EntityMenu(
+                entityService, relationshipService, consoleInput, auditService);
         RelationshipMenu relationshipMenu = new RelationshipMenu(
                 relationshipService, entityService, consoleInput);
         GraphMenu graphMenu = new GraphMenu(

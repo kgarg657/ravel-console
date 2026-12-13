@@ -203,7 +203,7 @@ public class EntityMenu {
             Invoice updated = new Invoice(
                     existing.getId(), name, existing.getRiskScore(),
                     amount, approverId, vendorId, invoiceDate);
-            entityService.updateEntity(updated);
+            entityService.updateInvoice(updated);
             System.out.println("Invoice updated:\n" + updated.describe());
         }
     }
