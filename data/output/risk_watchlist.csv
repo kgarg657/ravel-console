@@ -1,0 +1,9 @@
+id,type,name,risk_score,risk_tier
+VEN-003,VENDOR,Crest Tech,65,MEDIUM
+VEN-005,VENDOR,Nova Enterprises,60,MEDIUM
+INV-102,INVOICE,Fleet Transport Bill,50,MEDIUM
+VEN-004,VENDOR,Vertex Traders,50,MEDIUM
+VEN-001,VENDOR,Apex Supplies,45,MEDIUM
+INV-103,INVOICE,IT Audit Consulting Fee,45,MEDIUM
+VEN-002,VENDOR,Prime Logistics,45,MEDIUM
+INV-101,INVOICE,Office Supplies Order,40,MEDIUM

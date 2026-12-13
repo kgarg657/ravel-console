@@ -5,11 +5,13 @@ import dao.CaseDAO;
 import dao.EntityDAO;
 import dao.RelationshipDAO;
 import database.DBConnection;
+import fileio.CsvImporter;
 import java.sql.Connection;
 import java.sql.SQLException;
 import rules.SharedBankRule;
 import rules.SharedGstRule;
 import rules.SharedPhoneRule;
+import service.AuditService;
 import service.CaseService;
 import service.DetectionService;
 import service.EntityService;
@@ -19,6 +21,7 @@ import service.ReportService;
 import ui.CaseMenu;
 import ui.EntityMenu;
 import ui.GraphMenu;
+import ui.ImportExportMenu;
 import ui.RelationshipMenu;
 import ui.ReportMenu;
 import util.ConsoleInput;
@@ -45,10 +48,13 @@ public class RavelApp {
             }
         }
 
-        EntityService entityService = new EntityService(entityDAO, caseDAO);
-        CaseService caseService = new CaseService(caseDAO, entityDAO);
+        AuditService auditService = new AuditService(auditLogDAO);
+        auditService.setOnWarning(msg -> System.out.println("[Audit Warning] " + msg));
+
         RelationshipService relationshipService = new RelationshipService(
                 relationshipDAO, entityDAO, auditLogDAO, idGenerator);
+        EntityService entityService = new EntityService(entityDAO, caseDAO, relationshipService);
+        CaseService caseService = new CaseService(caseDAO, entityDAO);
         DetectionService detectionService = new DetectionService(relationshipService, idGenerator);
         GraphService graphService = new GraphService(relationshipService);
         ReportService reportService = new ReportService(entityService);
@@ -57,7 +63,14 @@ public class RavelApp {
         detectionService.addRule(new SharedGstRule());
         detectionService.addRule(new SharedPhoneRule());
 
-        runMenu(entityService, caseService, relationshipService, detectionService, graphService, reportService,
+        runMenu(
+                entityService,
+                caseService,
+                relationshipService,
+                detectionService,
+                graphService,
+                reportService,
+                auditService,
                 idGenerator);
     }
 
@@ -77,8 +90,11 @@ public class RavelApp {
             DetectionService detectionService,
             GraphService graphService,
             ReportService reportService,
+            AuditService auditService,
             IdGenerator idGenerator) {
         ConsoleInput consoleInput = new ConsoleInput();
+        CsvImporter csvImporter = new CsvImporter(entityService);
+
         EntityMenu entityMenu = new EntityMenu(entityService, relationshipService, consoleInput);
         RelationshipMenu relationshipMenu = new RelationshipMenu(
                 relationshipService, entityService, consoleInput);
@@ -86,7 +102,9 @@ public class RavelApp {
                 detectionService, graphService, relationshipService, entityService, consoleInput);
         CaseMenu caseMenu = new CaseMenu(caseService, consoleInput, idGenerator);
         caseMenu.setQueueDemoDependencies(entityService, detectionService);
-        ReportMenu reportMenu = new ReportMenu(reportService, entityService, consoleInput);
+        ReportMenu reportMenu = new ReportMenu(reportService, entityService, auditService, consoleInput);
+        ImportExportMenu importExportMenu = new ImportExportMenu(
+                csvImporter, entityService, auditService, consoleInput);
 
         while (true) {
             System.out.println("\n=== RAVEL FORENSIC CONSOLE ===");
@@ -95,9 +113,15 @@ public class RavelApp {
             System.out.println("3. Detection & Graph Analysis (BFS / DFS / Payments)");
             System.out.println("4. Case Management & Concurrency / Queue Demos");
             System.out.println("5. Reports & Risk Analysis");
+            System.out.println("6. Import / Export CSV");
             System.out.println("0. Exit");
 
-            int choice = consoleInput.readInt("Choose an option: ", 0, 5);
+            int choice = consoleInput.readInt("Choose an option: ", 0, 6);
+            if (choice == 0) {
+                System.out.println("Exiting Ravel Forensic Console.");
+                return;
+            }
+
             try {
                 switch (choice) {
                     case 1 -> entityMenu.show();
@@ -105,14 +129,11 @@ public class RavelApp {
                     case 3 -> graphMenu.show();
                     case 4 -> caseMenu.show();
                     case 5 -> reportMenu.show();
-                    case 0 -> {
-                        System.out.println("Exiting Ravel Forensic Console.");
-                        return;
-                    }
+                    case 6 -> importExportMenu.show();
                     default -> System.out.println("Invalid option.");
                 }
             } catch (RuntimeException e) {
-                System.out.println("Operation error: " + e.getMessage());
+                System.out.println("Unexpected error: " + e.getMessage());
             }
         }
     }
