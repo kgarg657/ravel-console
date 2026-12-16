@@ -1,7 +1,9 @@
 package util;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import model.DetectionReport;
 import model.Entity;
 import model.Relationship;
@@ -17,19 +19,49 @@ public class GraphPrinter {
             return "No detection report available.";
         }
 
+        Map<String, Integer> counts = report.getCountsByRule();
+        Map<String, Integer> existingCounts = report.getExistingCountsByRule();
+        Map<String, Map<RelationshipStatus, Long>> totals = report.getTotals();
+
+        Set<String> labels = new LinkedHashSet<>();
+        labels.addAll(totals.keySet());
+        labels.addAll(counts.keySet());
+        labels.addAll(existingCounts.keySet());
+
+        int totalExisting = existingCounts.values().stream().mapToInt(Integer::intValue).sum();
+        long totalInDb = totals.values().stream()
+                .flatMap(m -> m.values().stream())
+                .mapToLong(Long::longValue)
+                .sum();
+
         StringBuilder sb = new StringBuilder();
         sb.append("=== Fraud Detection Report ===\n");
-        sb.append("Entities Scanned: ").append(report.getEntitiesScanned()).append("\n");
-        sb.append("New Links Saved : ").append(report.getNewLinks().size()).append("\n");
+        sb.append("Entities Scanned : ").append(report.getEntitiesScanned()).append("\n");
+        sb.append("New Links Saved  : ").append(report.getNewLinks().size()).append("\n");
+        sb.append("Already Existed  : ").append(totalExisting).append("\n");
+        sb.append("Total in Database: ").append(totalInDb).append("\n");
 
-        Map<String, Integer> counts = report.getCountsByRule();
-        if (counts.isEmpty()) {
-            sb.append("Rules Executed  : None\n");
+        if (labels.isEmpty()) {
+            sb.append("Rules Executed   : None\n");
         } else {
             sb.append("Breakdown by Rule:\n");
-            for (String ruleName : counts.keySet()) {
-                sb.append("  - ").append(ruleName)
-                        .append(": ").append(counts.get(ruleName)).append("\n");
+            for (String label : labels) {
+                int newlySaved = counts.getOrDefault(label, 0);
+                int alreadyExisted = existingCounts.getOrDefault(label, 0);
+                Map<RelationshipStatus, Long> statusMap = totals.get(label);
+                long suggested = statusMap != null ? statusMap.getOrDefault(RelationshipStatus.SUGGESTED, 0L) : 0L;
+                long approved = statusMap != null ? statusMap.getOrDefault(RelationshipStatus.APPROVED, 0L) : 0L;
+                long rejected = statusMap != null ? statusMap.getOrDefault(RelationshipStatus.REJECTED, 0L) : 0L;
+                long ruleDbTotal = suggested + approved + rejected;
+
+                sb.append("  ").append(label)
+                        .append(" : new ").append(newlySaved)
+                        .append(" | already existed ").append(alreadyExisted)
+                        .append(" | total in database ").append(ruleDbTotal)
+                        .append(" (SUGGESTED ").append(suggested)
+                        .append(", APPROVED ").append(approved)
+                        .append(", REJECTED ").append(rejected)
+                        .append(")\n");
             }
         }
         return sb.toString();

@@ -14,6 +14,11 @@ public abstract class SharedFieldRule implements RiskRule {
     protected abstract String extract(Contactable c);
     protected abstract String label();
 
+    @Override
+    public String getLabel() {
+        return label();
+    }
+
     protected String normalize(String raw) {
         if (raw == null) {
             return null;

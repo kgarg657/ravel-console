@@ -1,3 +1,8 @@
 log_id,action,target_id,created_at
+8,EXPORT risk_watchlist.csv,data/output/risk_watchlist.csv,2026-12-16T12:05:58
+7,DETECTION RUN new=0,DETECTION,2026-12-16T11:59:39
+6,DETECTION RUN new=0,DETECTION,2026-12-16T11:19:01
+5,DEMO LOADED payments,DEMO_PAYMENTS,2026-12-16T11:15:12
+4,EXPORT audit_log.csv,data/output/audit_log.csv,2026-12-13T20:29:13
 3,EXPORT risk_watchlist.csv,data/output/risk_watchlist.csv,2026-12-13T20:28:55
 2,APPROVED LNK-006,LNK-006,2026-11-27T10:01:38

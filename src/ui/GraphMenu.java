@@ -77,15 +77,17 @@ public class GraphMenu {
     }
 
     private void handleRunDetection() {
-        DetectionReport report = detectionService.runAll(entityService.getAllEntities());
-        System.out.println("\n" + printer.formatDetectionReport(report));
-        printRuleBreakdown(report);
+    DetectionReport report = detectionService.runAll(entityService.getAllEntities());
+    System.out.println("\n" + printer.formatDetectionReport(report));
 
-        if (!report.getNewLinks().isEmpty()) {
-            System.out.println("Newly Flagged Links:");
-            System.out.println(printer.formatRelationshipList(report.getNewLinks(), entityService));
+    Map<String, String> names = entityService.nameLookup();
+    System.out.println("All Detected Links:");
+    for (Relationship r : relationshipService.findAll()) {
+        if (SHARED_LABELS.contains(r.getLabel())) {
+            System.out.println("  " + RelationshipMenu.formatRelationship(r, names));
         }
     }
+}
 
     private void printRuleBreakdown(DetectionReport report) {
         if (report == null) {
@@ -95,41 +97,41 @@ public class GraphMenu {
         Map<String, Integer> existingCounts = report.getExistingCountsByRule();
         Map<String, Map<RelationshipStatus, Long>> totals = report.getTotals();
 
-        Map<String, Boolean> allRuleNames = new LinkedHashMap<>();
+        Map<String, Boolean> allLabels = new LinkedHashMap<>();
         for (String label : SHARED_LABELS) {
-            allRuleNames.put(label, Boolean.TRUE);
+            allLabels.put(label, Boolean.TRUE);
         }
         if (newCounts != null) {
-            for (String ruleName : newCounts.keySet()) {
-                if (ruleName != null) {
-                    allRuleNames.put(ruleName, Boolean.TRUE);
+            for (String key : newCounts.keySet()) {
+                if (key != null) {
+                    allLabels.put(key, Boolean.TRUE);
                 }
             }
         }
         if (existingCounts != null) {
-            for (String ruleName : existingCounts.keySet()) {
-                if (ruleName != null) {
-                    allRuleNames.put(ruleName, Boolean.TRUE);
+            for (String key : existingCounts.keySet()) {
+                if (key != null) {
+                    allLabels.put(key, Boolean.TRUE);
                 }
             }
         }
 
         System.out.println("Links per Rule:");
-        for (String ruleName : allRuleNames.keySet()) {
-            int newlySaved = (newCounts != null && newCounts.get(ruleName) != null)
-                    ? newCounts.get(ruleName)
+        for (String label : allLabels.keySet()) {
+            int newlySaved = (newCounts != null && newCounts.get(label) != null)
+                    ? newCounts.get(label)
                     : 0;
-            int alreadyExisted = (existingCounts != null && existingCounts.get(ruleName) != null)
-                    ? existingCounts.get(ruleName)
+            int alreadyExisted = (existingCounts != null && existingCounts.get(label) != null)
+                    ? existingCounts.get(label)
                     : 0;
 
-            Map<RelationshipStatus, Long> statusMap = (totals != null) ? totals.get(ruleName) : null;
+            Map<RelationshipStatus, Long> statusMap = (totals != null) ? totals.get(label) : null;
             long suggested = getStatusCount(statusMap, RelationshipStatus.SUGGESTED);
             long approved = getStatusCount(statusMap, RelationshipStatus.APPROVED);
             long rejected = getStatusCount(statusMap, RelationshipStatus.REJECTED);
             long totalInDb = suggested + approved + rejected;
 
-            System.out.println("  " + ruleName + ": new " + newlySaved
+            System.out.println("  " + label + " : new " + newlySaved
                     + " | already existed " + alreadyExisted
                     + " | total in database " + totalInDb
                     + " (SUGGESTED " + suggested

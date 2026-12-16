@@ -86,15 +86,15 @@ public class DetectionService {
             }
         }
 
-        Map<String, Integer> countsByRule = new HashMap<>();
-        Map<String, Integer> existingCountsByRule = new HashMap<>();
+        Map<String, Integer> countsByRule = new LinkedHashMap<>();
+        Map<String, Integer> existingCountsByRule = new LinkedHashMap<>();
         List<Relationship> newLinks = new ArrayList<>();
 
         for (RiskRule rule : rules) {
             if (rule == null) {
                 continue;
             }
-            String ruleName = rule.getRuleName();
+            String ruleKey = rule.getLabel() != null ? rule.getLabel() : rule.getRuleName();
             List<Relationship> candidates = rule.detect(safeEntities);
             int savedForRule = 0;
             int existingForRule = 0;
@@ -123,8 +123,8 @@ public class DetectionService {
                 }
             }
 
-            countsByRule.put(ruleName, savedForRule);
-            existingCountsByRule.put(ruleName, existingForRule);
+            countsByRule.put(ruleKey, savedForRule);
+            existingCountsByRule.put(ruleKey, existingForRule);
         }
 
         Map<String, Map<RelationshipStatus, Long>> totals = linkTotals();
